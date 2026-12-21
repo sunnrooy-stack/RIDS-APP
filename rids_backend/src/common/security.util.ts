@@ -14,9 +14,14 @@ export function constantTimeEqual(a: string, b: string): boolean {
  * Resolves strict CORS origins: never allows wildcard '*' in production.
  */
 export function resolveCorsOriginConfig(): boolean | string[] {
-  const raw = (process.env.CORS_ORIGIN ?? '*').trim();
+  const envCors = process.env.CORS_ORIGIN;
   const isProd = process.env.NODE_ENV === 'production';
 
+  if (envCors === undefined || envCors.trim() === '') {
+    return isProd ? ['https://rids-app.onrender.com'] : true;
+  }
+
+  const raw = envCors.trim();
   if (raw === '*') {
     return isProd ? false : true;
   }
