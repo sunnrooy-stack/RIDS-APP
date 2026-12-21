@@ -1,0 +1,129 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --rids-bg: #030508;
+  --rids-secondary: #080D14;
+  --rids-blue: #00C2FF;
+  --rids-soft-white: #FFE8EB;
+  --rids-crimson: #E11D3A;
+  --rids-glass: rgba(255, 255, 255, 0.06);
+  --rids-glass-border: rgba(255, 232, 235, 0.15);
+}
+
+body {
+  background-color: #030508;
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(0, 194, 255, 0.12), transparent 36%),
+    radial-gradient(circle at 88% 85%, rgba(225, 29, 58, 0.09), transparent 38%),
+    linear-gradient(180deg, #030508 0%, #080D14 100%);
+  background-attachment: fixed;
+  color: #FFE8EB;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.rids-card {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.06) 0%,
+    rgba(8, 13, 20, 0.72) 100%
+  );
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 232, 235, 0.15);
+  border-radius: 18px;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(0, 194, 255, 0.2),
+    0 0 24px rgba(0, 194, 255, 0.05);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.rids-card:hover {
+  border-color: rgba(0, 194, 255, 0.34);
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(0, 194, 255, 0.32),
+    0 0 30px rgba(0, 194, 255, 0.1);
+}
+
+.rids-glass {
+  background: rgba(8, 13, 20, 0.68);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 232, 235, 0.15);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(0, 194, 255, 0.14);
+}
+
+.rids-card-crimson {
+  background: linear-gradient(
+    145deg,
+    rgba(225, 29, 58, 0.1) 0%,
+    rgba(8, 13, 20, 0.78) 100%
+  );
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(225, 29, 58, 0.35);
+  border-radius: 18px;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(225, 29, 58, 0.28),
+    0 0 28px rgba(225, 29, 58, 0.12);
+}
+
+.rids-input {
+  background: rgba(8, 13, 20, 0.75);
+  border: 1px solid rgba(255, 232, 235, 0.15);
+  color: #FFE8EB;
+  border-radius: 12px;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.rids-input:focus {
+  border-color: #00C2FF;
+  box-shadow: 0 0 0 2px rgba(0, 194, 255, 0.18);
+}
+
+.rids-btn-primary {
+  background: linear-gradient(135deg, #00C2FF 0%, #008FD1 100%);
+  color: #030508;
+  font-weight: 800;
+  border-radius: 12px;
+  box-shadow: 0 0 22px rgba(0, 194, 255, 0.32);
+  transition: opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.rids-btn-primary:hover {
+  box-shadow: 0 0 30px rgba(0, 194, 255, 0.5);
+  transform: translateY(-1px);
+}
+
+.rids-btn-crimson {
+  background: rgba(225, 29, 58, 0.16);
+  color: #FFE8EB;
+  border: 1px solid rgba(225, 29, 58, 0.5);
+  font-weight: 800;
+  border-radius: 12px;
+  box-shadow: 0 0 18px rgba(225, 29, 58, 0.18);
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.rids-btn-crimson:hover {
+  background: rgba(225, 29, 58, 0.28);
+  box-shadow: 0 0 24px rgba(225, 29, 58, 0.32);
+}
+
+@media print {
+  aside, header, .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff;
+    color: #030508;
+  }
+}

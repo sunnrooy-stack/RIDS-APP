@@ -1,0 +1,59 @@
+{
+  "title": "RIDS CAPTAIN — Global Operations & Security Dashboard",
+  "uid": "rids-captain-ops",
+  "timezone": "Asia/Kolkata",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Live API Requests / Second (RPS)",
+      "type": "timeseries",
+      "targets": [{ "expr": "sum(rate(rids_http_requests_total[1m]))" }]
+    },
+    {
+      "id": 2,
+      "title": "Latency P50 / P95 / P99 (Seconds)",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum(rate(rids_http_request_duration_seconds_bucket[1m])) by (le))" },
+        { "expr": "histogram_quantile(0.95, sum(rate(rids_http_request_duration_seconds_bucket[1m])) by (le))" },
+        { "expr": "histogram_quantile(0.99, sum(rate(rids_http_request_duration_seconds_bucket[1m])) by (le))" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "HTTP 5xx Error Percentage",
+      "type": "stat",
+      "targets": [{ "expr": "100 * sum(rate(rids_http_requests_total{status=~\"5..\"}[1m])) / clamp_min(sum(rate(rids_http_requests_total[1m])), 1)" }]
+    },
+    {
+      "id": 4,
+      "title": "Redis Cluster Cache Hit Rate (%)",
+      "type": "stat",
+      "targets": [{ "expr": "100 * sum(rate(rids_redis_cache_hits_total[5m])) / clamp_min(sum(rate(rids_redis_cache_hits_total[5m])) + sum(rate(rids_redis_cache_misses_total[5m])), 1)" }]
+    },
+    {
+      "id": 5,
+      "title": "GPS Fast-Path Ingested vs Deduplicated",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "sum(rate(rids_gps_ingested_total[1m]))" },
+        { "expr": "sum(rate(rids_gps_deduplicated_total[1m]))" }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Kafka Events Published & DLQ",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "sum by (topic) (rate(rids_kafka_events_published_total[1m]))" },
+        { "expr": "sum(rate(rids_kafka_dlq_total[5m]))" }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Zero-Trust Security Alerts",
+      "type": "timeseries",
+      "targets": [{ "expr": "sum by (category) (increase(rids_security_alerts_total[5m]))" }]
+    }
+  ]
+}

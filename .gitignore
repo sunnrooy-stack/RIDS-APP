@@ -1,0 +1,43 @@
+# Secrets & Environment Files (NEVER commit live keys or credentials)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+
+# Databases & Runtime Logs
+rids_backend/data/
+*.sqlite
+*.sqlite-*
+*.db
+*.log
+logs/
+
+# Node / Next.js / NestJS Build & Dependencies
+node_modules/
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# Flutter / Android Build Artifacts
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+**/.gradle/
+**/.cxx/
+*.apk
+*.aab
+*.ap_
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+*.iml

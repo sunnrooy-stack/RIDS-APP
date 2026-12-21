@@ -1,0 +1,120 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rids-captain-gps-ingestion
+  namespace: rids-captain
+spec:
+  replicas: 12
+  selector:
+    matchLabels:
+      app: gps-ingestion-service
+  template:
+    metadata:
+      labels:
+        app: gps-ingestion-service
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: gps-ingestion-service
+      containers:
+        - name: gps-ingestion
+          image: rids/rids-backend:latest
+          command: ["node", "dist/microservices.main.js"]
+          env:
+            - name: CAPTAIN_SERVICE_GROUP
+              value: "gps-ingestion-service"
+            - name: PORT
+              value: "3002"
+            - name: MONGO_MAX_POOL_SIZE
+              value: "100"
+          readinessProbe:
+            httpGet:
+              path: /api/v1/captain-platform/metrics
+              port: 3002
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "512Mi"
+            limits:
+              cpu: "2000m"
+              memory: "2Gi"
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: gps-ingestion-hpa
+  namespace: rids-captain
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: rids-captain-gps-ingestion
+  minReplicas: 12
+  maxReplicas: 400
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 65
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rids-captain-dispatch
+  namespace: rids-captain
+spec:
+  replicas: 8
+  selector:
+    matchLabels:
+      app: dispatch-engine-service
+  template:
+    metadata:
+      labels:
+        app: dispatch-engine-service
+    spec:
+      containers:
+        - name: dispatch-engine
+          image: rids/rids-backend:latest
+          command: ["node", "dist/microservices.main.js"]
+          env:
+            - name: CAPTAIN_SERVICE_GROUP
+              value: "dispatch-engine-service"
+            - name: PORT
+              value: "3002"
+          readinessProbe:
+            httpGet:
+              path: /api/v1/captain-platform/metrics
+              port: 3002
+            initialDelaySeconds: 5
+            periodSeconds: 5
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: dispatch-engine-hpa
+  namespace: rids-captain
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: rids-captain-dispatch
+  minReplicas: 8
+  maxReplicas: 200
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60

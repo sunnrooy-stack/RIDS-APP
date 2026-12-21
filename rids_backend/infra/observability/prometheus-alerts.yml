@@ -1,0 +1,34 @@
+groups:
+  - name: rids_captain_slo_and_security
+    rules:
+      - alert: HighApiLatencyP99
+        expr: histogram_quantile(0.99, sum(rate(rids_http_request_duration_seconds_bucket[1m])) by (le)) > 0.25
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "RIDS Captain API P99 latency exceeded 250ms"
+
+      - alert: HighHttpErrorRate
+        expr: sum(rate(rids_http_requests_total{status=~"5.."}[1m])) / sum(rate(rids_http_requests_total[1m])) > 0.01
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "RIDS Captain 5xx error rate exceeded 1%"
+
+      - alert: KafkaDlqSpike
+        expr: increase(rids_kafka_dlq_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: high
+        annotations:
+          summary: "Kafka events routed to Dead-Letter Queue"
+
+      - alert: SecurityIncidentBurst
+        expr: increase(rids_security_alerts_total[5m]) > 5
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Multiple Zero-Trust security alerts detected (CERT-In 6h SLA check)"

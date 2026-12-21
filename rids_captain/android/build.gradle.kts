@@ -1,0 +1,47 @@
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+val newBuildDir: Directory =
+    rootProject.layout.buildDirectory
+        .dir("../../build")
+        .get()
+rootProject.layout.buildDirectory.value(newBuildDir)
+
+subprojects {
+    val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
+    project.layout.buildDirectory.value(newSubprojectBuildDir)
+
+    afterEvaluate {
+        if (project.plugins.hasPlugin("com.android.library")) {
+            project.extensions.findByName("android")?.let { androidExt ->
+                try {
+                    val getCompileSdk = androidExt.javaClass.methods.firstOrNull {
+                        it.name == "getCompileSdk" && it.parameterCount == 0
+                    }
+                    val current = (getCompileSdk?.invoke(androidExt) as? Int) ?: 0
+                    if (current < 35) {
+                        val setCompileSdk = androidExt.javaClass.methods.firstOrNull {
+                            it.name == "setCompileSdk" && it.parameterCount == 1 &&
+                                (it.parameterTypes[0] == Int::class.javaPrimitiveType ||
+                                 it.parameterTypes[0] == Integer::class.java)
+                        }
+                        setCompileSdk?.invoke(androidExt, 36)
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+}
+
+subprojects {
+    project.evaluationDependsOn(":app")
+}
+
+tasks.register<Delete>("clean") {
+    delete(rootProject.layout.buildDirectory)
+}

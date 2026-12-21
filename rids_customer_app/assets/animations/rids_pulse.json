@@ -1,0 +1,4 @@
+{
+  "name": "rids_pulse",
+  "description": "Placeholder animation manifest; Flutter app uses native CustomPainter & AnimationController for zero-lag 60fps animations."
+}
