@@ -13,6 +13,7 @@ services:
 
   user-api-1:
     build: .
+    command: ["node", "dist/user-platform.main.js"]
     environment:
       NODE_ENV: production
       PORT: 3003
@@ -30,6 +31,7 @@ services:
 
   user-api-2:
     build: .
+    command: ["node", "dist/user-platform.main.js"]
     environment:
       NODE_ENV: production
       PORT: 3003

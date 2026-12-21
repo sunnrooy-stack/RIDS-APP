@@ -6,12 +6,12 @@ class AppConfig {
   static String get apiBaseUrl =>
       dotenv.maybeGet('RIDS_API_BASE_URL')?.trim().isNotEmpty == true
           ? dotenv.get('RIDS_API_BASE_URL').trim()
-          : 'http://10.251.115.156:3000/api/v1';
+          : 'https://rids-app22.onrender.com/api/v1';
 
   static String get wsUrl =>
       dotenv.maybeGet('RIDS_WS_URL')?.trim().isNotEmpty == true
           ? dotenv.get('RIDS_WS_URL').trim()
-          : 'http://10.251.115.156:3000/ws';
+          : 'https://rids-app22.onrender.com/ws';
 
   static String get googleMapsApiKey =>
       dotenv.maybeGet('GOOGLE_MAPS_API_KEY')?.trim() ?? '';
