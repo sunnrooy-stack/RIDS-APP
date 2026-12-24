@@ -50,6 +50,7 @@ import {
 import { ApiHardeningMiddleware } from './captain-platform/security/api-hardening';
 import { KmsEnvelopeService } from './captain-platform/security/kms-envelope.service';
 import { HealthController } from './health.controller';
+import { RemoteConfigController } from './modules/config/remote-config.controller';
 import { UserPlatformModule } from './user-platform/user-platform.module';
 
 const IS_TEST_ENV =
@@ -73,6 +74,7 @@ const HAS_USER_PLATFORM_DBS =
   ],
   controllers: [
     HealthController,
+    RemoteConfigController,
     ...(!HAS_CAPTAIN_MONGO_URI ? [CaptainMetricsController] : []),
     AuthController,
     CustomerController,

@@ -20,6 +20,7 @@ import 'features/onboarding/presentation/onboarding_screen.dart';
 import 'features/support/presentation/support_screen.dart';
 import 'features/vehicles/presentation/vehicle_selection_screen.dart';
 import 'shared/services/app_providers.dart';
+import 'shared/widgets/location_permission_gate.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
@@ -128,6 +129,9 @@ class RidsCustomerApp extends ConsumerWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       routerConfig: router,
+      builder: (context, child) => LocationPermissionGate(
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
   }
 }

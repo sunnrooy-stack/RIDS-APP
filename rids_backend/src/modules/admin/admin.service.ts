@@ -15,6 +15,7 @@ import {
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { DriverPortalService } from '../driver-portal/driver-portal.service';
+import { RealtimeGateway } from '../../realtime/realtime.gateway';
 import {
   CreateAdminUserDto,
   CreateAnnouncementDto,
@@ -41,6 +42,7 @@ export class AdminService {
     private readonly dbService: DatabaseService,
     private readonly notificationsService: NotificationsService,
     private readonly driverPortalService: DriverPortalService,
+    private readonly realtimeGateway: RealtimeGateway,
   ) {}
 
   private logAudit(
@@ -310,6 +312,42 @@ export class AdminService {
       Record<string, unknown>
     >;
 
+    const settings = this.getSettings().settings as Record<string, unknown>;
+    const staleThresholdSec = Math.max(
+      30,
+      Number(settings.staleLocationThresholdSec ?? 90),
+    );
+    const nowMs = Date.now();
+
+    const trips = this.dbService.db
+      .prepare(
+        `SELECT t.*, u.full_name as customer_name, d.full_name as driver_name,
+                d.registration_number, d.working_city as driver_city
+         FROM trips t
+         JOIN users u ON u.id = t.customer_id
+         LEFT JOIN drivers d ON d.id = t.driver_id
+         ORDER BY t.created_at DESC LIMIT 100`,
+      )
+      .all() as Array<Record<string, unknown>>;
+
+    const activeTripByDriver = new Map<
+      string,
+      { id: string; bookingCode: string; status: string }
+    >();
+    for (const t of trips) {
+      if (
+        t.driver_id &&
+        ACTIVE_TRIP_STATUSES.has(t.status as TripStatus) &&
+        !activeTripByDriver.has(t.driver_id as string)
+      ) {
+        activeTripByDriver.set(t.driver_id as string, {
+          id: t.id as string,
+          bookingCode: t.booking_code as string,
+          status: t.status as string,
+        });
+      }
+    }
+
     const filteredDrivers = drivers
       .filter((d) => {
         if (query?.vehicleCategory && query.vehicleCategory !== 'ALL') {
@@ -333,30 +371,44 @@ export class AdminService {
         }
         return true;
       })
-      .map((d) => ({
-        id: d.id,
-        fullName: d.full_name,
-        vehicleCategory: d.vehicle_category,
-        vehicleModel: d.vehicle_model,
-        registrationNumber: d.registration_number,
-        workingCity: d.working_city,
-        isOnline: d.is_online === 1,
-        isAvailable: d.is_available === 1,
-        lat: d.current_lat,
-        lng: d.current_lng,
-        lastLocationAt: d.last_location_at,
-      }));
+      .map((d) => {
+        const lastLocationAt = (d.last_location_at as string | null) ?? null;
+        const lastMs = lastLocationAt ? new Date(lastLocationAt).getTime() : NaN;
+        const locationAgeSec = Number.isFinite(lastMs)
+          ? Math.max(0, Math.floor((nowMs - lastMs) / 1000))
+          : null;
+        const isOnline = d.is_online === 1;
+        const isLocationStale =
+          isOnline &&
+          (d.current_lat == null ||
+            d.current_lng == null ||
+            locationAgeSec == null ||
+            locationAgeSec > staleThresholdSec);
+        const active = activeTripByDriver.get(d.id as string) ?? null;
 
-    const trips = this.dbService.db
-      .prepare(
-        `SELECT t.*, u.full_name as customer_name, d.full_name as driver_name,
-                d.registration_number, d.working_city as driver_city
-         FROM trips t
-         JOIN users u ON u.id = t.customer_id
-         LEFT JOIN drivers d ON d.id = t.driver_id
-         ORDER BY t.created_at DESC LIMIT 100`,
-      )
-      .all() as Array<Record<string, unknown>>;
+        return {
+          id: d.id,
+          fullName: d.full_name,
+          vehicleCategory: d.vehicle_category,
+          vehicleModel: d.vehicle_model,
+          registrationNumber: d.registration_number,
+          workingCity: d.working_city,
+          isOnline,
+          isAvailable: d.is_available === 1,
+          lat: d.current_lat,
+          lng: d.current_lng,
+          heading: Number(d.heading ?? 0),
+          accuracy:
+            d.accuracy_meters != null ? Number(d.accuracy_meters) : null,
+          speed: d.speed_mps != null ? Number(d.speed_mps) : null,
+          locationRecordedAt: (d.location_recorded_at as string | null) ?? null,
+          lastLocationAt,
+          locationAgeSec,
+          isLocationStale,
+          activeTripId: active?.id ?? null,
+          activeBookingCode: active?.bookingCode ?? null,
+        };
+      });
 
     const filteredTrips = trips
       .filter((t) => {
@@ -413,7 +465,12 @@ export class AdminService {
         createdAt: t.created_at,
       }));
 
-    return { drivers: filteredDrivers, trips: filteredTrips };
+    return {
+      drivers: filteredDrivers,
+      trips: filteredTrips,
+      staleThresholdSec,
+      serverTime: new Date(nowMs).toISOString(),
+    };
   }
 
   listCustomers(admin: AuthenticatedAdmin, search?: string) {
@@ -1707,6 +1764,10 @@ export class AdminService {
       .run(JSON.stringify(next), admin.adminId, now);
 
     this.logAudit(admin, 'SYSTEM_SETTINGS_UPDATED', 'SETTINGS', 'platform', undefined, patch);
+    this.realtimeGateway.emitRemoteConfigUpdated({
+      version: now,
+      updatedAt: now,
+    });
     return { settings: next, updatedAt: now };
   }
 

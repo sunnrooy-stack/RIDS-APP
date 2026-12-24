@@ -45,6 +45,12 @@ class _CaptainLoginScreenState extends ConsumerState<CaptainLoginScreen> {
         .read(captainAuthProvider.notifier)
         .sendOtp('+91${_phoneCtrl.text.trim()}');
     if (ok && mounted) {
+      final hint = ref.read(captainAuthProvider).sandboxOtpHint;
+      if (hint != null && hint.length == 6) {
+        _otpCtrl.text = hint;
+      } else {
+        _otpCtrl.clear();
+      }
       setState(() => _otpSent = true);
       _startCooldown(30);
     }
@@ -178,6 +184,7 @@ class _CaptainLoginScreenState extends ConsumerState<CaptainLoginScreen> {
                     controller: _otpCtrl,
                     keyboardType: TextInputType.number,
                     maxLength: 6,
+                    autofillHints: const [AutofillHints.oneTimeCode],
                     textAlign: TextAlign.center,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     style: const TextStyle(
@@ -190,6 +197,38 @@ class _CaptainLoginScreenState extends ConsumerState<CaptainLoginScreen> {
                       hintText: '••••••',
                     ),
                   ),
+                  if (auth.sandboxOtpHint != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: CaptainColors.neonGreenSoft,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: CaptainColors.neonGreen.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.developer_mode,
+                            color: CaptainColors.neonGreen,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Sandbox OTP (Auto-filled): ${auth.sandboxOtpHint}',
+                              style: const TextStyle(
+                                color: CaptainColors.neonGreen,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 20),
                   CaptainPrimaryButton(
                     label: 'Verify & Continue',
@@ -201,7 +240,10 @@ class _CaptainLoginScreenState extends ConsumerState<CaptainLoginScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       TextButton(
-                        onPressed: () => setState(() => _otpSent = false),
+                        onPressed: () => setState(() {
+                          _otpSent = false;
+                          _otpCtrl.clear();
+                        }),
                         child: const Text('Change Number'),
                       ),
                       TextButton(

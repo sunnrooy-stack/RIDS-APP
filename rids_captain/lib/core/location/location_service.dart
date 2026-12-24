@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import '../config/app_config.dart';
@@ -35,11 +36,40 @@ class CaptainLocationService {
     );
   }
 
-  Stream<Position> positionStream() {
+  Stream<Position> positionStream({
+    bool activeRide = false,
+    int intervalSeconds = 12,
+    int minDistanceMeters = 15,
+  }) {
+    final safeInterval = Duration(
+      seconds: (activeRide ? intervalSeconds.clamp(3, 15) : intervalSeconds.clamp(8, 60)),
+    );
+    final safeDistance = activeRide
+        ? minDistanceMeters.clamp(5, 25)
+        : minDistanceMeters.clamp(10, 50);
+
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return Geolocator.getPositionStream(
+        locationSettings: AndroidSettings(
+          accuracy: activeRide ? LocationAccuracy.bestForNavigation : LocationAccuracy.high,
+          distanceFilter: safeDistance,
+          intervalDuration: safeInterval,
+          foregroundNotificationConfig: ForegroundNotificationConfig(
+            notificationTitle:
+                activeRide ? 'RIDS Captain — Active Ride' : 'RIDS Captain — Online',
+            notificationText: activeRide
+                ? 'Sharing live trip location with your passenger & RIDS Dispatch.'
+                : 'Available for nearby RIDS rides. Go offline anytime to stop sharing.',
+            enableWakeLock: activeRide,
+          ),
+        ),
+      );
+    }
+
     return Geolocator.getPositionStream(
-      locationSettings: const LocationSettings(
+      locationSettings: LocationSettings(
         accuracy: LocationAccuracy.high,
-        distanceFilter: 15,
+        distanceFilter: safeDistance,
       ),
     );
   }

@@ -54,6 +54,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final phone = '+91${_phoneController.text.trim()}';
     final ok = await ref.read(authStateProvider.notifier).sendOtp(phone);
     if (ok && mounted) {
+      final hint = ref.read(authStateProvider).sandboxOtpHint;
+      if (hint != null && hint.length == 6) {
+        _otpController.text = hint;
+      } else {
+        _otpController.clear();
+      }
       setState(() => _otpSent = true);
       _startTimer(30);
     }

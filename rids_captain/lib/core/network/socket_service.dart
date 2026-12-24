@@ -16,6 +16,8 @@ class CaptainSocketService {
   final _tripStatusController =
       StreamController<Map<String, dynamic>>.broadcast();
   final _chatController = StreamController<Map<String, dynamic>>.broadcast();
+  final _configUpdatedController =
+      StreamController<Map<String, dynamic>>.broadcast();
 
   Stream<CaptainSocketState> get connectionStream => _connController.stream;
   Stream<Map<String, dynamic>> get dispatchStream => _dispatchController.stream;
@@ -24,6 +26,8 @@ class CaptainSocketService {
   Stream<Map<String, dynamic>> get tripStatusStream =>
       _tripStatusController.stream;
   Stream<Map<String, dynamic>> get chatStream => _chatController.stream;
+  Stream<Map<String, dynamic>> get configUpdatedStream =>
+      _configUpdatedController.stream;
 
   CaptainSocketState currentState = CaptainSocketState.disconnected;
 
@@ -70,6 +74,11 @@ class CaptainSocketService {
         _chatController.add(Map<String, dynamic>.from(data));
       }
     });
+    _socket!.on('config:updated', (data) {
+      if (data is Map) {
+        _configUpdatedController.add(Map<String, dynamic>.from(data));
+      }
+    });
   }
 
   void subscribeToTrip(String tripId) {
@@ -99,5 +108,6 @@ class CaptainSocketService {
     _autoAssignedController.close();
     _tripStatusController.close();
     _chatController.close();
+    _configUpdatedController.close();
   }
 }

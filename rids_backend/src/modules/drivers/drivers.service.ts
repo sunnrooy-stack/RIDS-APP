@@ -20,6 +20,9 @@ export interface UpdateDriverLocationInput {
   lat: number;
   lng: number;
   heading?: number;
+  accuracy?: number;
+  speed?: number;
+  recordedAt?: string;
   isOnline: boolean;
   isAvailable: boolean;
   locationSharingEnabled: boolean;
@@ -85,17 +88,32 @@ export class DriversService {
 
   updateDriverLocation(input: UpdateDriverLocationInput) {
     const now = new Date().toISOString();
+    const recordedAt = input.recordedAt ?? now;
+    const accuracy =
+      typeof input.accuracy === 'number' && Number.isFinite(input.accuracy)
+        ? input.accuracy
+        : null;
+    const speed =
+      typeof input.speed === 'number' && Number.isFinite(input.speed)
+        ? input.speed
+        : null;
+
     this.dbService.db
       .prepare(
         `UPDATE drivers
-         SET current_lat = ?, current_lng = ?, heading = ?, is_online = ?,
-             is_available = ?, location_sharing_enabled = ?, last_location_at = ?, updated_at = ?
+         SET current_lat = ?, current_lng = ?, heading = ?,
+             accuracy_meters = ?, speed_mps = ?, location_recorded_at = ?,
+             is_online = ?, is_available = ?, location_sharing_enabled = ?,
+             last_location_at = ?, updated_at = ?
          WHERE id = ?`,
       )
       .run(
         input.lat,
         input.lng,
         input.heading ?? 0,
+        accuracy,
+        speed,
+        recordedAt,
         input.isOnline ? 1 : 0,
         input.isAvailable ? 1 : 0,
         input.locationSharingEnabled ? 1 : 0,
@@ -111,17 +129,59 @@ export class DriversService {
     }
 
     if (input.locationSharingEnabled || input.activeTripId) {
-      this.realtimeGateway.emitDriverLocation(input.activeTripId ?? null, {
-        driverId: input.driverId,
-        lat: input.lat,
-        lng: input.lng,
-        heading: input.heading ?? 0,
-        etaMinutes: input.etaMinutes ?? null,
-        updatedAt: now,
-      });
+      const driverRow = this.dbService.db
+        .prepare(
+          `SELECT full_name, vehicle_category, vehicle_model, registration_number, working_city
+           FROM drivers WHERE id = ?`,
+        )
+        .get(input.driverId) as
+        | {
+            full_name: string;
+            vehicle_category: string;
+            vehicle_model: string | null;
+            registration_number: string | null;
+            working_city: string | null;
+          }
+        | undefined;
+
+      this.realtimeGateway.emitDriverLocation(
+        input.activeTripId ?? null,
+        {
+          driverId: input.driverId,
+          lat: input.lat,
+          lng: input.lng,
+          heading: input.heading ?? 0,
+          accuracy,
+          speed,
+          etaMinutes: input.etaMinutes ?? null,
+          recordedAt,
+          updatedAt: now,
+        },
+        driverRow
+          ? {
+              driverId: input.driverId,
+              fullName: driverRow.full_name,
+              vehicleCategory: driverRow.vehicle_category,
+              vehicleModel: driverRow.vehicle_model,
+              registrationNumber: driverRow.registration_number,
+              workingCity: driverRow.working_city,
+              isOnline: input.isOnline,
+              isAvailable: input.isAvailable,
+              lat: input.lat,
+              lng: input.lng,
+              heading: input.heading ?? 0,
+              accuracy,
+              speed,
+              activeTripId: input.activeTripId ?? null,
+              etaMinutes: input.etaMinutes ?? null,
+              locationRecordedAt: recordedAt,
+              lastLocationAt: now,
+            }
+          : undefined,
+      );
     }
 
-    return { updated: true, updatedAt: now };
+    return { updated: true, updatedAt: now, recordedAt };
   }
 
   getNearbyDrivers(

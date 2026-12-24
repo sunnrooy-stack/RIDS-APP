@@ -225,16 +225,78 @@ export class RealtimeGateway
       lat: number;
       lng: number;
       heading: number;
+      accuracy?: number | null;
+      speed?: number | null;
       etaMinutes?: number | null;
+      recordedAt?: string | null;
       updatedAt: string;
     },
+    adminPayload?: {
+      driverId: string;
+      fullName: string;
+      vehicleCategory: string;
+      vehicleModel?: string | null;
+      registrationNumber?: string | null;
+      workingCity?: string | null;
+      isOnline: boolean;
+      isAvailable: boolean;
+      lat: number | null;
+      lng: number | null;
+      heading: number;
+      accuracy?: number | null;
+      speed?: number | null;
+      activeTripId?: string | null;
+      etaMinutes?: number | null;
+      locationRecordedAt?: string | null;
+      lastLocationAt: string | null;
+    },
   ): void {
+    // Only send live trip coordinates to authorized subscribers of that specific trip.
     if (tripId) {
       this.server
         ?.to(`trip:${tripId}`)
         .emit('driver:location_updated', driverPayload);
     }
-    this.server?.emit('driver:nearby_update', driverPayload);
+    // Only send fleet-wide live location updates to authenticated admin:monitoring sockets.
+    this.server
+      ?.to('admin:monitoring')
+      .emit('driver:nearby_update', adminPayload ?? driverPayload);
+    if (adminPayload) {
+      this.server
+        ?.to('admin:monitoring')
+        .emit('admin:driver_location_updated', adminPayload);
+    }
+  }
+
+  emitAdminDriverLocation(adminPayload: {
+    driverId: string;
+    fullName: string;
+    vehicleCategory: string;
+    vehicleModel?: string | null;
+    registrationNumber?: string | null;
+    workingCity?: string | null;
+    isOnline: boolean;
+    isAvailable: boolean;
+    lat: number | null;
+    lng: number | null;
+    heading: number;
+    accuracy?: number | null;
+    speed?: number | null;
+    activeTripId?: string | null;
+    etaMinutes?: number | null;
+    locationRecordedAt?: string | null;
+    lastLocationAt: string | null;
+  }): void {
+    this.server
+      ?.to('admin:monitoring')
+      .emit('admin:driver_location_updated', adminPayload);
+    this.server
+      ?.to('admin:monitoring')
+      .emit('driver:nearby_update', adminPayload);
+  }
+
+  emitRemoteConfigUpdated(payload: { version: string; updatedAt: string }): void {
+    this.server?.emit('config:updated', payload);
   }
 
   emitDispatchRequest(payload: unknown): void {

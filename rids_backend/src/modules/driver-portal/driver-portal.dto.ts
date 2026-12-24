@@ -5,10 +5,12 @@ import {
   IsEmail,
   IsEnum,
   IsIn,
+  IsISO8601,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
+  Max,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -155,14 +157,36 @@ export class DriverLocationPingDto {
   driverId?: string;
 
   @IsNumber()
+  @Min(-90)
+  @Max(90)
   lat!: number;
 
   @IsNumber()
+  @Min(-180)
+  @Max(180)
   lng!: number;
 
   @IsOptional()
   @IsNumber()
+  @Min(0)
+  @Max(360)
   heading?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(50000)
+  accuracy?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(200)
+  speed?: number;
+
+  @IsOptional()
+  @IsISO8601()
+  recordedAt?: string;
 
   @IsOptional()
   @IsBoolean()

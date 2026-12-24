@@ -1,6 +1,9 @@
 class CaptainEndpoints {
   CaptainEndpoints._();
 
+  // Health & Remote Config
+  static const String remoteConfig = '/config/remote';
+
   // Driver Auth
   static const String sendOtp = '/driver/auth/send-otp';
   static const String verifyOtp = '/driver/auth/verify-otp';

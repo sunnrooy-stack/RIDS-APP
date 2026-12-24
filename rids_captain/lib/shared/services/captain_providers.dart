@@ -78,6 +78,7 @@ class CaptainAuthState {
   final String? error;
   final String? pendingChallengeId;
   final String? pendingPhone;
+  final String? sandboxOtpHint;
 
   const CaptainAuthState({
     this.status = CaptainAuthStatus.unknown,
@@ -86,6 +87,7 @@ class CaptainAuthState {
     this.error,
     this.pendingChallengeId,
     this.pendingPhone,
+    this.sandboxOtpHint,
   });
 
   CaptainAuthState copyWith({
@@ -95,6 +97,8 @@ class CaptainAuthState {
     String? error,
     String? pendingChallengeId,
     String? pendingPhone,
+    String? sandboxOtpHint,
+    bool clearSandboxOtpHint = false,
   }) {
     return CaptainAuthState(
       status: status ?? this.status,
@@ -103,6 +107,9 @@ class CaptainAuthState {
       error: error,
       pendingChallengeId: pendingChallengeId ?? this.pendingChallengeId,
       pendingPhone: pendingPhone ?? this.pendingPhone,
+      sandboxOtpHint: clearSandboxOtpHint
+          ? null
+          : (sandboxOtpHint ?? this.sandboxOtpHint),
     );
   }
 }
@@ -168,10 +175,13 @@ class CaptainAuthNotifier extends StateNotifier<CaptainAuthState> {
     try {
       final res =
           await apiClient.post(CaptainEndpoints.sendOtp, data: {'phone': phone});
+      final hint = res['sandboxOtp'] as String?;
       state = state.copyWith(
         isLoading: false,
         pendingChallengeId: res['challengeId'] as String,
         pendingPhone: res['phone'] as String,
+        sandboxOtpHint: hint,
+        clearSandboxOtpHint: hint == null,
       );
       return true;
     } on CaptainException catch (e) {
@@ -457,7 +467,13 @@ class CaptainDispatchNotifier extends StateNotifier<DispatchState> {
         data: {
           'lat': pos.latitude,
           'lng': pos.longitude,
-          'heading': pos.heading,
+          'heading': pos.heading.isFinite && pos.heading >= 0
+              ? (pos.heading % 360)
+              : 0,
+          if (pos.accuracy.isFinite && pos.accuracy >= 0)
+            'accuracy': pos.accuracy,
+          if (pos.speed.isFinite && pos.speed >= 0) 'speed': pos.speed,
+          'recordedAt': pos.timestamp.toUtc().toIso8601String(),
           'activeTripId': state.activeRide?.id,
         },
       );

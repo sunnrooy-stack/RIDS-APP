@@ -362,6 +362,35 @@ export class DriverPortalService {
           now,
           driverId,
         );
+
+      const updatedOnline = this.dbService.db
+        .prepare(
+          `SELECT id, full_name, vehicle_category, vehicle_model, registration_number,
+                  working_city, current_lat, current_lng, heading, accuracy_meters,
+                  speed_mps, location_recorded_at, last_location_at
+           FROM drivers WHERE id = ?`,
+        )
+        .get(driverId) as Record<string, unknown> | undefined;
+      if (updatedOnline) {
+        this.realtimeGateway.emitAdminDriverLocation({
+          driverId,
+          fullName: String(updatedOnline.full_name ?? ''),
+          vehicleCategory: String(updatedOnline.vehicle_category ?? ''),
+          vehicleModel: (updatedOnline.vehicle_model as string) ?? null,
+          registrationNumber: (updatedOnline.registration_number as string) ?? null,
+          workingCity: (updatedOnline.working_city as string) ?? null,
+          isOnline: true,
+          isAvailable: isAvailable === 1,
+          lat: (updatedOnline.current_lat as number | null) ?? null,
+          lng: (updatedOnline.current_lng as number | null) ?? null,
+          heading: Number(updatedOnline.heading ?? 0),
+          accuracy: (updatedOnline.accuracy_meters as number | null) ?? null,
+          speed: (updatedOnline.speed_mps as number | null) ?? null,
+          activeTripId: (activeTrip?.id as string) ?? null,
+          locationRecordedAt: (updatedOnline.location_recorded_at as string | null) ?? now,
+          lastLocationAt: (updatedOnline.last_location_at as string | null) ?? now,
+        });
+      }
     } else {
       this.dbService.db
         .prepare(
@@ -370,6 +399,35 @@ export class DriverPortalService {
            WHERE id = ?`,
         )
         .run(now, driverId);
+
+      const updatedOffline = this.dbService.db
+        .prepare(
+          `SELECT id, full_name, vehicle_category, vehicle_model, registration_number,
+                  working_city, current_lat, current_lng, heading, accuracy_meters,
+                  speed_mps, location_recorded_at, last_location_at
+           FROM drivers WHERE id = ?`,
+        )
+        .get(driverId) as Record<string, unknown> | undefined;
+      if (updatedOffline) {
+        this.realtimeGateway.emitAdminDriverLocation({
+          driverId,
+          fullName: String(updatedOffline.full_name ?? ''),
+          vehicleCategory: String(updatedOffline.vehicle_category ?? ''),
+          vehicleModel: (updatedOffline.vehicle_model as string) ?? null,
+          registrationNumber: (updatedOffline.registration_number as string) ?? null,
+          workingCity: (updatedOffline.working_city as string) ?? null,
+          isOnline: false,
+          isAvailable: false,
+          lat: (updatedOffline.current_lat as number | null) ?? null,
+          lng: (updatedOffline.current_lng as number | null) ?? null,
+          heading: Number(updatedOffline.heading ?? 0),
+          accuracy: (updatedOffline.accuracy_meters as number | null) ?? null,
+          speed: (updatedOffline.speed_mps as number | null) ?? null,
+          activeTripId: null,
+          locationRecordedAt: (updatedOffline.location_recorded_at as string | null) ?? null,
+          lastLocationAt: (updatedOffline.last_location_at as string | null) ?? null,
+        });
+      }
     }
 
     return this.getFullProfile(driverId);
@@ -397,6 +455,9 @@ export class DriverPortalService {
       lat: dto.lat,
       lng: dto.lng,
       heading: dto.heading,
+      accuracy: dto.accuracy,
+      speed: dto.speed,
+      recordedAt: dto.recordedAt,
       isOnline: dto.isOnline ?? driver.is_online === 1,
       isAvailable: dto.isAvailable ?? (driver.is_online === 1 && !activeTrip),
       locationSharingEnabled:

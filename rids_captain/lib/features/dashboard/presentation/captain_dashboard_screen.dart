@@ -8,9 +8,11 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../../core/config/api_endpoints.dart';
 import '../../../core/config/formatters.dart';
 import '../../../core/location/location_service.dart';
+import '../../../core/network/socket_service.dart';
 import '../../../core/theme/captain_theme.dart';
 import '../../../shared/models/captain_models.dart';
 import '../../../shared/services/captain_providers.dart';
+import '../../../shared/services/captain_remote_config_service.dart';
 import '../../../shared/widgets/captain_logo.dart';
 
 class CaptainDashboardScreen extends ConsumerStatefulWidget {
@@ -22,7 +24,7 @@ class CaptainDashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _CaptainDashboardScreenState
-    extends ConsumerState<CaptainDashboardScreen> {
+    extends ConsumerState<CaptainDashboardScreen> with WidgetsBindingObserver {
   GoogleMapController? _mapCtrl;
   String? _darkMapStyle;
   LatLng _myLatLng = const LatLng(12.9716, 77.5946);
@@ -36,14 +38,32 @@ class _CaptainDashboardScreenState
   StreamSubscription<Position>? _gpsSub;
   StreamSubscription<Map<String, dynamic>>? _dispatchSub;
   StreamSubscription<Map<String, dynamic>>? _autoSub;
+  StreamSubscription<CaptainSocketState>? _connSub;
   Timer? _pollTimer;
   String? _lastPromptedRequestId;
+  bool _trackingActiveRideMode = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadMapStyle();
     _initDashboard();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(captainRemoteConfigProvider.notifier).refresh();
+      _refreshMetricsAndRequests();
+      final isOnline = ref.read(captainAuthProvider).profile?.isOnline == true;
+      if (isOnline) {
+        ref.read(captainSocketProvider).connect();
+        _startLocationTracking();
+      } else {
+        _stopLocationTracking();
+      }
+    }
   }
 
   Future<void> _loadMapStyle() async {
@@ -60,6 +80,14 @@ class _CaptainDashboardScreenState
 
     final socket = ref.read(captainSocketProvider);
     await socket.connect();
+
+    _connSub = socket.connectionStream.listen((connState) {
+      if (connState == CaptainSocketState.connected &&
+          ref.read(captainAuthProvider).profile?.isOnline == true) {
+        _refreshMetricsAndRequests();
+        _startLocationTracking();
+      }
+    });
 
     _dispatchSub = socket.dispatchStream.listen((_) async {
       await ref.read(captainDispatchProvider.notifier).refreshRequests();
@@ -102,13 +130,33 @@ class _CaptainDashboardScreenState
   }
 
   void _startLocationTracking() {
+    final activeRide = ref.read(captainDispatchProvider).activeRide != null;
+    if (_gpsSub != null && _trackingActiveRideMode == activeRide) {
+      return;
+    }
     _gpsSub?.cancel();
-    _gpsSub = ref.read(captainLocationServiceProvider).positionStream().listen(
+    _trackingActiveRideMode = activeRide;
+    final cfg = ref.read(captainRemoteConfigProvider);
+    final intervalSec =
+        activeRide ? cfg.activeRideIntervalSec : cfg.idleIntervalSec;
+
+    _gpsSub = ref
+        .read(captainLocationServiceProvider)
+        .positionStream(
+          activeRide: activeRide,
+          intervalSeconds: intervalSec,
+          minDistanceMeters: cfg.minDistanceMeters,
+        )
+        .listen(
       (pos) {
         if (mounted) {
           setState(() => _myLatLng = LatLng(pos.latitude, pos.longitude));
         }
         ref.read(captainDispatchProvider.notifier).sendLocationPing(pos);
+      },
+      onError: (_) {
+        // Stream error (e.g. GPS toggled off): stop stream gracefully; gate handles resume.
+        _stopLocationTracking();
       },
     );
   }
@@ -125,6 +173,15 @@ class _CaptainDashboardScreenState
       final notif = await api.get(CaptainEndpoints.notifications);
       await ref.read(captainDispatchProvider.notifier).refreshRequests();
       if (mounted) {
+        final isOnline = ref.read(captainAuthProvider).profile?.isOnline == true;
+        if (isOnline) {
+          final hasActiveRide = ref.read(captainDispatchProvider).activeRide != null;
+          if (_gpsSub == null || _trackingActiveRideMode != hasActiveRide) {
+            _startLocationTracking();
+          }
+        } else if (_gpsSub != null) {
+          _stopLocationTracking();
+        }
         setState(() {
           _todayEarnings = (earn['todayEarnings'] as num? ?? 0).toDouble();
           _todayRides = (earn['todayRides'] as num? ?? 0).toInt();
@@ -189,7 +246,9 @@ class _CaptainDashboardScreenState
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _stopLocationTracking();
+    _connSub?.cancel();
     _dispatchSub?.cancel();
     _autoSub?.cancel();
     _pollTimer?.cancel();

@@ -18,6 +18,7 @@ import 'features/support/presentation/captain_support_screen.dart';
 import 'features/verification/presentation/verification_status_screen.dart';
 import 'features/wallet/presentation/wallet_screen.dart';
 import 'shared/services/captain_providers.dart';
+import 'shared/widgets/captain_location_permission_gate.dart';
 
 final captainRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
@@ -96,6 +97,9 @@ class RidsCaptainApp extends ConsumerWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       routerConfig: router,
+      builder: (context, child) => CaptainLocationPermissionGate(
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
   }
 }

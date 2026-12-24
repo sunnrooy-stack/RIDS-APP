@@ -847,6 +847,9 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     this.ensureColumn('drivers', 'language', "TEXT NOT NULL DEFAULT 'en'");
     this.ensureColumn('drivers', 'fcm_token', 'TEXT');
     this.ensureColumn('drivers', 'is_profile_complete', 'INTEGER NOT NULL DEFAULT 0');
+    this.ensureColumn('drivers', 'accuracy_meters', 'REAL');
+    this.ensureColumn('drivers', 'speed_mps', 'REAL');
+    this.ensureColumn('drivers', 'location_recorded_at', 'TEXT');
     this.ensureColumn('trips', 'assignment_type', "TEXT NOT NULL DEFAULT 'MANUAL'");
     this.ensureColumn('users', 'account_status', "TEXT NOT NULL DEFAULT 'ACTIVE'");
     this.ensureColumn('users', 'suspension_reason', 'TEXT');

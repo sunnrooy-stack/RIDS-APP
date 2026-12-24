@@ -1,6 +1,9 @@
 class ApiEndpoints {
   ApiEndpoints._();
 
+  // Health & Remote Config
+  static const String remoteConfig = '/config/remote';
+
   // Auth
   static const String sendOtp = '/auth/send-otp';
   static const String verifyOtp = '/auth/verify-otp';

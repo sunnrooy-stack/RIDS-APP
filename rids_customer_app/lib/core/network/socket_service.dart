@@ -19,6 +19,8 @@ class SocketService {
       StreamController<Map<String, dynamic>>.broadcast();
   final _chatMessageController =
       StreamController<Map<String, dynamic>>.broadcast();
+  final _configUpdatedController =
+      StreamController<Map<String, dynamic>>.broadcast();
 
   Stream<SocketConnectionState> get connectionStream =>
       _connectionController.stream;
@@ -30,6 +32,8 @@ class SocketService {
       _driverLocationController.stream;
   Stream<Map<String, dynamic>> get chatMessageStream =>
       _chatMessageController.stream;
+  Stream<Map<String, dynamic>> get configUpdatedStream =>
+      _configUpdatedController.stream;
 
   SocketConnectionState currentState = SocketConnectionState.disconnected;
 
@@ -80,6 +84,12 @@ class SocketService {
         _chatMessageController.add(Map<String, dynamic>.from(data));
       }
     });
+
+    _socket!.on('config:updated', (data) {
+      if (data is Map) {
+        _configUpdatedController.add(Map<String, dynamic>.from(data));
+      }
+    });
   }
 
   void subscribeToTrip(String tripId) {
@@ -113,5 +123,6 @@ class SocketService {
     _driverAssignedController.close();
     _driverLocationController.close();
     _chatMessageController.close();
+    _configUpdatedController.close();
   }
 }

@@ -33,6 +33,7 @@ build/
 **/.gradle/
 **/.cxx/
 *.apk
+.kotlin/
 *.aab
 *.ap_
 
