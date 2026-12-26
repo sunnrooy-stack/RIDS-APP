@@ -211,5 +211,53 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets(
+        'CaptainLoginScreen shows WhatsApp OTP notice for openwa provider',
+        (tester) async {
+      when(() => apiClient.post(
+            CaptainEndpoints.sendOtp,
+            data: {'phone': '+919900001111'},
+          )).thenAnswer((_) async => {
+            'challengeId': 'drv-wa-1',
+            'phone': '+919900001111',
+            'provider': 'openwa',
+            'resendAfterSeconds': 60,
+          });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            captainTokenStorageProvider.overrideWithValue(tokenStorage),
+            captainApiClientProvider.overrideWithValue(apiClient),
+            captainSocketProvider.overrideWithValue(socketService),
+            captainPushProvider.overrideWithValue(pushService),
+          ],
+          child: MaterialApp(
+            theme: CaptainTheme.darkTheme(),
+            home: const CaptainLoginScreen(),
+          ),
+        ),
+      );
+
+      await tester.enterText(find.byType(TextFormField), '9900001111');
+      await tester.tap(find.text('Send OTP'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        find.text(
+          'Enter the 6-digit OTP sent on WhatsApp to +91 9900001111',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'OTP sent via WhatsApp. Please check your WhatsApp messages.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Resend in 60s'), findsOneWidget);
+    });
   });
 }

@@ -42,3 +42,6 @@ build/
 Thumbs.db
 .idea/
 *.iml
+
+# Separate standalone third-party WhatsApp OTP service
+openwa-otp/

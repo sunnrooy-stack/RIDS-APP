@@ -11,6 +11,11 @@ import * as crypto from 'node:crypto';
 import { v4 as uuidv4 } from 'uuid';
 import { DatabaseService } from '../../database/database.service';
 import { dispatchFast2SmsOtp } from '../../common/fast2sms.util';
+import {
+  OPENWA_REMOTE_SENTINEL,
+  sendOpenWaOtp,
+  verifyOpenWaOtp,
+} from '../../common/openwa-otp.util';
 import { loadConfig } from '../../config/env';
 import { AuthService } from '../auth/auth.service';
 import { VehicleCategory } from '../../common/enums';
@@ -54,12 +59,20 @@ export class DriverAuthService {
       }
     }
 
-    const otp = crypto.randomInt(100000, 1000000).toString();
-    const salt = crypto.randomBytes(16).toString('hex');
-    const otpHash = this.hashOtp(otp, salt);
+    const provider = config.driverOtpProvider;
+    const isRemoteOpenWa = provider === 'openwa';
+    const otp = isRemoteOpenWa
+      ? ''
+      : crypto.randomInt(100000, 1000000).toString();
+    const salt = isRemoteOpenWa
+      ? OPENWA_REMOTE_SENTINEL
+      : crypto.randomBytes(16).toString('hex');
+    const otpHash = isRemoteOpenWa
+      ? OPENWA_REMOTE_SENTINEL
+      : this.hashOtp(otp, salt);
     const challengeId = uuidv4();
     const now = new Date();
-    const expiresAt = new Date(
+    let expiresAt = new Date(
       now.getTime() + config.otpTtlSeconds * 1000,
     ).toISOString();
 
@@ -77,9 +90,33 @@ export class DriverAuthService {
         now.toISOString(),
       );
 
-    const provider = config.driverOtpProvider;
-
-    if (provider === 'fast2sms') {
+    let effectiveTtlSeconds = config.otpTtlSeconds;
+    if (provider === 'openwa') {
+      try {
+        const sent = await sendOpenWaOtp({
+          baseUrl: config.driverOpenwaBaseUrl,
+          apiKey: config.driverOpenwaApiKey,
+          appSlug: config.driverOpenwaAppSlug,
+          phone,
+          appLabel: 'CAPTAIN',
+          logger: this.logger,
+        });
+        if (sent.expiresIn && sent.expiresIn > 0) {
+          effectiveTtlSeconds = sent.expiresIn;
+          expiresAt = new Date(
+            now.getTime() + effectiveTtlSeconds * 1000,
+          ).toISOString();
+          this.dbService.db
+            .prepare('UPDATE otp_challenges SET expires_at = ? WHERE id = ?')
+            .run(expiresAt, challengeId);
+        }
+      } catch (err) {
+        this.dbService.db
+          .prepare('DELETE FROM otp_challenges WHERE id = ?')
+          .run(challengeId);
+        throw err;
+      }
+    } else if (provider === 'fast2sms') {
       try {
         await dispatchFast2SmsOtp({
           apiKey: config.driverFast2smsApiKey,
@@ -114,7 +151,7 @@ export class DriverAuthService {
     } = {
       challengeId,
       phone,
-      expiresInSeconds: config.otpTtlSeconds,
+      expiresInSeconds: effectiveTtlSeconds,
       resendAfterSeconds: config.otpResendCooldownSeconds,
       provider,
     };
@@ -160,16 +197,41 @@ export class DriverAuthService {
       throw new BadRequestException('Maximum OTP attempts exceeded.');
     }
 
-    const candidateHash = this.hashOtp(otp, challenge.salt);
-    const matches = crypto.timingSafeEqual(
-      Buffer.from(candidateHash, 'hex'),
-      Buffer.from(challenge.otp_hash, 'hex'),
-    );
-    if (!matches) {
-      this.dbService.db
-        .prepare('UPDATE otp_challenges SET attempts = attempts + 1 WHERE id = ?')
-        .run(challenge.id);
-      throw new UnauthorizedException('Invalid OTP code');
+    if (challenge.otp_hash === OPENWA_REMOTE_SENTINEL) {
+      const config = loadConfig();
+      const check = await verifyOpenWaOtp({
+        baseUrl: config.driverOpenwaBaseUrl,
+        apiKey: config.driverOpenwaApiKey,
+        appSlug: config.driverOpenwaAppSlug,
+        phone,
+        otp,
+        appLabel: 'CAPTAIN',
+        logger: this.logger,
+      });
+      if (!check.ok) {
+        this.dbService.db
+          .prepare('UPDATE otp_challenges SET attempts = attempts + 1 WHERE id = ?')
+          .run(challenge.id);
+        if (check.rateLimited) {
+          throw new HttpException(
+            check.error || 'Too many invalid OTP attempts.',
+            HttpStatus.TOO_MANY_REQUESTS,
+          );
+        }
+        throw new UnauthorizedException(check.error || 'Invalid OTP code');
+      }
+    } else {
+      const candidateHash = this.hashOtp(otp, challenge.salt);
+      const matches = crypto.timingSafeEqual(
+        Buffer.from(candidateHash, 'hex'),
+        Buffer.from(challenge.otp_hash, 'hex'),
+      );
+      if (!matches) {
+        this.dbService.db
+          .prepare('UPDATE otp_challenges SET attempts = attempts + 1 WHERE id = ?')
+          .run(challenge.id);
+        throw new UnauthorizedException('Invalid OTP code');
+      }
     }
 
     this.dbService.db

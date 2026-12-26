@@ -11,6 +11,11 @@ import * as crypto from 'node:crypto';
 import { v4 as uuidv4 } from 'uuid';
 import { DatabaseService } from '../../database/database.service';
 import { dispatchFast2SmsOtp } from '../../common/fast2sms.util';
+import {
+  OPENWA_REMOTE_SENTINEL,
+  sendOpenWaOtp,
+  verifyOpenWaOtp,
+} from '../../common/openwa-otp.util';
 import { loadConfig } from '../../config/env';
 
 @Injectable()
@@ -81,12 +86,20 @@ export class AuthService {
       }
     }
 
-    const otp = crypto.randomInt(100000, 1000000).toString();
-    const salt = crypto.randomBytes(16).toString('hex');
-    const otpHash = this.hashOtp(otp, salt);
+    const provider = config.customerOtpProvider;
+    const isRemoteOpenWa = provider === 'openwa';
+    const otp = isRemoteOpenWa
+      ? ''
+      : crypto.randomInt(100000, 1000000).toString();
+    const salt = isRemoteOpenWa
+      ? OPENWA_REMOTE_SENTINEL
+      : crypto.randomBytes(16).toString('hex');
+    const otpHash = isRemoteOpenWa
+      ? OPENWA_REMOTE_SENTINEL
+      : this.hashOtp(otp, salt);
     const challengeId = uuidv4();
     const now = new Date();
-    const expiresAt = new Date(
+    let expiresAt = new Date(
       now.getTime() + config.otpTtlSeconds * 1000,
     ).toISOString();
 
@@ -97,17 +110,37 @@ export class AuthService {
       )
       .run(challengeId, phone, otpHash, salt, expiresAt, now.toISOString());
 
+    let effectiveTtlSeconds = config.otpTtlSeconds;
     try {
-      await this.dispatchOtpViaProvider(phone, otp, config);
+      if (isRemoteOpenWa) {
+        const sent = await sendOpenWaOtp({
+          baseUrl: config.openwaBaseUrl,
+          apiKey: config.openwaApiKey,
+          appSlug: config.openwaAppSlug,
+          phone,
+          appLabel: 'CUSTOMER',
+          logger: this.logger,
+        });
+        if (sent.expiresIn && sent.expiresIn > 0) {
+          effectiveTtlSeconds = sent.expiresIn;
+          expiresAt = new Date(
+            now.getTime() + effectiveTtlSeconds * 1000,
+          ).toISOString();
+          this.dbService.db
+            .prepare('UPDATE otp_challenges SET expires_at = ? WHERE id = ?')
+            .run(expiresAt, challengeId);
+        }
+      } else {
+        await this.dispatchOtpViaProvider(phone, otp, config);
+      }
     } catch (err) {
-      // Allow immediate retry if upstream SMS gateway fails
+      // Allow immediate retry if upstream SMS/WhatsApp gateway fails
       this.dbService.db
         .prepare('DELETE FROM otp_challenges WHERE id = ?')
         .run(challengeId);
       throw err;
     }
 
-    const provider = config.customerOtpProvider;
     const response: {
       challengeId: string;
       phone: string;
@@ -118,7 +151,7 @@ export class AuthService {
     } = {
       challengeId,
       phone,
-      expiresInSeconds: config.otpTtlSeconds,
+      expiresInSeconds: effectiveTtlSeconds,
       resendAfterSeconds: config.otpResendCooldownSeconds,
       provider,
     };
@@ -263,17 +296,42 @@ export class AuthService {
       );
     }
 
-    const candidateHash = this.hashOtp(otp, challenge.salt);
-    const matches = crypto.timingSafeEqual(
-      Buffer.from(candidateHash, 'hex'),
-      Buffer.from(challenge.otp_hash, 'hex'),
-    );
+    if (challenge.otp_hash === OPENWA_REMOTE_SENTINEL) {
+      const config = loadConfig();
+      const check = await verifyOpenWaOtp({
+        baseUrl: config.openwaBaseUrl,
+        apiKey: config.openwaApiKey,
+        appSlug: config.openwaAppSlug,
+        phone,
+        otp,
+        appLabel: 'CUSTOMER',
+        logger: this.logger,
+      });
+      if (!check.ok) {
+        this.dbService.db
+          .prepare('UPDATE otp_challenges SET attempts = attempts + 1 WHERE id = ?')
+          .run(challenge.id);
+        if (check.rateLimited) {
+          throw new HttpException(
+            check.error || 'Too many invalid OTP attempts.',
+            HttpStatus.TOO_MANY_REQUESTS,
+          );
+        }
+        throw new UnauthorizedException(check.error || 'Invalid OTP code');
+      }
+    } else {
+      const candidateHash = this.hashOtp(otp, challenge.salt);
+      const matches = crypto.timingSafeEqual(
+        Buffer.from(candidateHash, 'hex'),
+        Buffer.from(challenge.otp_hash, 'hex'),
+      );
 
-    if (!matches) {
-      this.dbService.db
-        .prepare('UPDATE otp_challenges SET attempts = attempts + 1 WHERE id = ?')
-        .run(challenge.id);
-      throw new UnauthorizedException('Invalid OTP code');
+      if (!matches) {
+        this.dbService.db
+          .prepare('UPDATE otp_challenges SET attempts = attempts + 1 WHERE id = ?')
+          .run(challenge.id);
+        throw new UnauthorizedException('Invalid OTP code');
+      }
     }
 
     this.dbService.db

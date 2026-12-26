@@ -282,10 +282,55 @@ void main() {
       await tester.enterText(find.byType(TextFormField), '12345');
       await tester.tap(find.text('Send OTP'));
       await tester.pump();
+      expect(find.text('Enter a valid 10-digit Indian mobile number'),
+          findsOneWidget);
+    });
+
+    testWidgets('LoginScreen shows WhatsApp OTP notice for openwa provider',
+        (tester) async {
+      when(() => apiClient.post(
+            ApiEndpoints.sendOtp,
+            data: {'phone': '+919876543210'},
+          )).thenAnswer((_) async => {
+            'challengeId': 'ch-wa-1',
+            'phone': '+919876543210',
+            'provider': 'openwa',
+            'resendAfterSeconds': 60,
+          });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            tokenStorageProvider.overrideWithValue(tokenStorage),
+            apiClientProvider.overrideWithValue(apiClient),
+            socketServiceProvider.overrideWithValue(socketService),
+            pushNotificationServiceProvider.overrideWithValue(pushService),
+          ],
+          child: MaterialApp(
+            theme: RidsTheme.darkTheme(),
+            home: const LoginScreen(),
+          ),
+        ),
+      );
+
+      await tester.enterText(find.byType(TextFormField), '9876543210');
+      await tester.tap(find.text('Send OTP'));
+      await tester.pump();
+      await tester.pump();
+
       expect(
-        find.text('Enter a valid 10-digit Indian mobile number'),
+        find.text(
+          'Enter the 6-digit code sent on WhatsApp to +91 9876543210',
+        ),
         findsOneWidget,
       );
+      expect(
+        find.text(
+          'OTP sent via WhatsApp. Please check your WhatsApp messages.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Resend OTP in 60s'), findsOneWidget);
     });
   });
 }

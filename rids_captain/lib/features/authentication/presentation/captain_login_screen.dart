@@ -45,14 +45,15 @@ class _CaptainLoginScreenState extends ConsumerState<CaptainLoginScreen> {
         .read(captainAuthProvider.notifier)
         .sendOtp('+91${_phoneCtrl.text.trim()}');
     if (ok && mounted) {
-      final hint = ref.read(captainAuthProvider).sandboxOtpHint;
+      final authState = ref.read(captainAuthProvider);
+      final hint = authState.sandboxOtpHint;
       if (hint != null && hint.length == 6) {
         _otpCtrl.text = hint;
       } else {
         _otpCtrl.clear();
       }
       setState(() => _otpSent = true);
-      _startCooldown(30);
+      _startCooldown(authState.resendAfterSeconds);
     }
   }
 
@@ -125,7 +126,9 @@ class _CaptainLoginScreenState extends ConsumerState<CaptainLoginScreen> {
                 const SizedBox(height: 8),
                 Text(
                   _otpSent
-                      ? 'Enter the 6-digit OTP sent to +91 ${_phoneCtrl.text.trim()}'
+                      ? auth.otpProvider == 'openwa'
+                          ? 'Enter the 6-digit OTP sent on WhatsApp to +91 ${_phoneCtrl.text.trim()}'
+                          : 'Enter the 6-digit OTP sent to +91 ${_phoneCtrl.text.trim()}'
                       : 'Sign in or register as a RIDS Bike, Auto, or Cab Captain',
                   style: const TextStyle(
                     color: CaptainColors.silver,
@@ -197,6 +200,38 @@ class _CaptainLoginScreenState extends ConsumerState<CaptainLoginScreen> {
                       hintText: '••••••',
                     ),
                   ),
+                  if (auth.otpProvider == 'openwa') ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: CaptainColors.neonGreenSoft,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: CaptainColors.neonGreen.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(
+                            Icons.chat_bubble_outline_rounded,
+                            color: CaptainColors.neonGreen,
+                            size: 18,
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'OTP sent via WhatsApp. Please check your WhatsApp messages.',
+                              style: TextStyle(
+                                color: CaptainColors.neonGreen,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (auth.sandboxOtpHint != null) ...[
                     const SizedBox(height: 12),
                     Container(
@@ -269,6 +304,15 @@ class _CaptainLoginScreenState extends ConsumerState<CaptainLoginScreen> {
                     style: const TextStyle(color: CaptainColors.danger),
                   ),
                 ],
+                const SizedBox(height: 40),
+                const Text(
+                  'By continuing, you agree to receive a WhatsApp or SMS verification code from RIDS Mobility India.',
+                  style: TextStyle(
+                    color: CaptainColors.silverMuted,
+                    fontSize: 12,
+                    height: 1.5,
+                  ),
+                ),
               ],
             ),
           ),

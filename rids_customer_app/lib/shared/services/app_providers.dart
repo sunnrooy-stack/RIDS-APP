@@ -90,6 +90,8 @@ class AuthState {
   final String? error;
   final String? pendingChallengeId;
   final String? pendingPhone;
+  final String? otpProvider;
+  final int resendAfterSeconds;
   final String? sandboxOtpHint;
 
   const AuthState({
@@ -99,6 +101,8 @@ class AuthState {
     this.error,
     this.pendingChallengeId,
     this.pendingPhone,
+    this.otpProvider,
+    this.resendAfterSeconds = 30,
     this.sandboxOtpHint,
   });
 
@@ -109,6 +113,9 @@ class AuthState {
     String? error,
     String? pendingChallengeId,
     String? pendingPhone,
+    String? otpProvider,
+    bool clearOtpProvider = false,
+    int? resendAfterSeconds,
     String? sandboxOtpHint,
     bool clearSandboxOtpHint = false,
   }) {
@@ -119,6 +126,9 @@ class AuthState {
       error: error,
       pendingChallengeId: pendingChallengeId ?? this.pendingChallengeId,
       pendingPhone: pendingPhone ?? this.pendingPhone,
+      otpProvider:
+          clearOtpProvider ? null : (otpProvider ?? this.otpProvider),
+      resendAfterSeconds: resendAfterSeconds ?? this.resendAfterSeconds,
       sandboxOtpHint: clearSandboxOtpHint
           ? null
           : (sandboxOtpHint ?? this.sandboxOtpHint),
@@ -183,10 +193,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
         ApiEndpoints.sendOtp,
         data: {'phone': phone},
       );
+      final provider = res['provider'] as String?;
+      final resendAfter = (res['resendAfterSeconds'] as num?)?.toInt() ?? 30;
       state = state.copyWith(
         isLoading: false,
         pendingChallengeId: res['challengeId'] as String,
         pendingPhone: res['phone'] as String,
+        otpProvider: provider,
+        clearOtpProvider: provider == null,
+        resendAfterSeconds: resendAfter > 0 ? resendAfter : 30,
         sandboxOtpHint: res['sandboxOtp'] as String?,
         clearSandboxOtpHint: res['sandboxOtp'] == null,
       );

@@ -2,7 +2,7 @@ import * as dotenv from 'dotenv';
 
 dotenv.config();
 
-export type OtpProvider = 'sandbox' | 'msg91' | 'twilio' | 'fast2sms';
+export type OtpProvider = 'sandbox' | 'msg91' | 'twilio' | 'fast2sms' | 'openwa';
 
 export interface AppConfig {
   nodeEnv: string;
@@ -29,6 +29,12 @@ export interface AppConfig {
   driverFast2smsRoute: 'q' | 'otp' | 'dlt';
   driverFast2smsSenderId: string;
   driverFast2smsTemplateId: string;
+  openwaBaseUrl: string;
+  openwaApiKey: string;
+  openwaAppSlug: string;
+  driverOpenwaBaseUrl: string;
+  driverOpenwaApiKey: string;
+  driverOpenwaAppSlug: string;
   twilioAccountSid: string;
   twilioAuthToken: string;
   twilioVerifyServiceSid: string;
@@ -114,6 +120,21 @@ export function loadConfig(): AppConfig {
     driverFast2smsSenderId:
       process.env.DRIVER_FAST2SMS_SENDER_ID ?? 'RIDSIN',
     driverFast2smsTemplateId: process.env.DRIVER_FAST2SMS_TEMPLATE_ID ?? '',
+    openwaBaseUrl: process.env.OPENWA_OTP_BASE_URL ?? '',
+    openwaApiKey: process.env.OPENWA_OTP_API_KEY ?? '',
+    openwaAppSlug: process.env.OPENWA_OTP_APP_SLUG ?? '',
+    driverOpenwaBaseUrl:
+      process.env.DRIVER_OPENWA_OTP_BASE_URL ||
+      process.env.OPENWA_OTP_BASE_URL ||
+      '',
+    driverOpenwaApiKey:
+      process.env.DRIVER_OPENWA_OTP_API_KEY ||
+      process.env.OPENWA_OTP_API_KEY ||
+      '',
+    driverOpenwaAppSlug:
+      process.env.DRIVER_OPENWA_OTP_APP_SLUG ||
+      process.env.OPENWA_OTP_APP_SLUG ||
+      '',
     twilioAccountSid: process.env.TWILIO_ACCOUNT_SID ?? '',
     twilioAuthToken: process.env.TWILIO_AUTH_TOKEN ?? '',
     twilioVerifyServiceSid: process.env.TWILIO_VERIFY_SERVICE_SID ?? '',

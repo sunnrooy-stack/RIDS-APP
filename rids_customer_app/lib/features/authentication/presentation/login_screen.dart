@@ -54,14 +54,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final phone = '+91${_phoneController.text.trim()}';
     final ok = await ref.read(authStateProvider.notifier).sendOtp(phone);
     if (ok && mounted) {
-      final hint = ref.read(authStateProvider).sandboxOtpHint;
+      final authState = ref.read(authStateProvider);
+      final hint = authState.sandboxOtpHint;
       if (hint != null && hint.length == 6) {
         _otpController.text = hint;
       } else {
         _otpController.clear();
       }
       setState(() => _otpSent = true);
-      _startTimer(30);
+      _startTimer(authState.resendAfterSeconds);
     }
   }
 
@@ -112,7 +113,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 const SizedBox(height: 8),
                 Text(
                   _otpSent
-                      ? 'Enter the 6-digit code sent to +91 ${_phoneController.text.trim()}'
+                      ? auth.otpProvider == 'openwa'
+                          ? 'Enter the 6-digit code sent on WhatsApp to +91 ${_phoneController.text.trim()}'
+                          : 'Enter the 6-digit code sent to +91 ${_phoneController.text.trim()}'
                       : 'Enter your Indian mobile number to continue',
                   style: const TextStyle(color: RidsColors.silver, fontSize: 14),
                 ),
@@ -180,6 +183,38 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       hintText: '••••••',
                     ),
                   ),
+                  if (auth.otpProvider == 'openwa') ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: RidsColors.neonGreenSoft,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: RidsColors.neonGreen.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(
+                            Icons.chat_bubble_outline_rounded,
+                            color: RidsColors.neonGreen,
+                            size: 18,
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'OTP sent via WhatsApp. Please check your WhatsApp messages.',
+                              style: TextStyle(
+                                color: RidsColors.neonGreen,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (auth.sandboxOtpHint != null) ...[
                     const SizedBox(height: 12),
                     Container(
@@ -282,7 +317,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ],
                 const SizedBox(height: 40),
                 const Text(
-                  'By continuing, you agree to receive an SMS verification code from RIDS Mobility India.',
+                  'By continuing, you agree to receive a WhatsApp or SMS verification code from RIDS Mobility India.',
                   style: TextStyle(
                     color: RidsColors.silverMuted,
                     fontSize: 12,

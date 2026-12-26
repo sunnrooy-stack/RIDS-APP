@@ -78,6 +78,8 @@ class CaptainAuthState {
   final String? error;
   final String? pendingChallengeId;
   final String? pendingPhone;
+  final String? otpProvider;
+  final int resendAfterSeconds;
   final String? sandboxOtpHint;
 
   const CaptainAuthState({
@@ -87,6 +89,8 @@ class CaptainAuthState {
     this.error,
     this.pendingChallengeId,
     this.pendingPhone,
+    this.otpProvider,
+    this.resendAfterSeconds = 30,
     this.sandboxOtpHint,
   });
 
@@ -97,6 +101,9 @@ class CaptainAuthState {
     String? error,
     String? pendingChallengeId,
     String? pendingPhone,
+    String? otpProvider,
+    bool clearOtpProvider = false,
+    int? resendAfterSeconds,
     String? sandboxOtpHint,
     bool clearSandboxOtpHint = false,
   }) {
@@ -107,6 +114,9 @@ class CaptainAuthState {
       error: error,
       pendingChallengeId: pendingChallengeId ?? this.pendingChallengeId,
       pendingPhone: pendingPhone ?? this.pendingPhone,
+      otpProvider:
+          clearOtpProvider ? null : (otpProvider ?? this.otpProvider),
+      resendAfterSeconds: resendAfterSeconds ?? this.resendAfterSeconds,
       sandboxOtpHint: clearSandboxOtpHint
           ? null
           : (sandboxOtpHint ?? this.sandboxOtpHint),
@@ -175,11 +185,16 @@ class CaptainAuthNotifier extends StateNotifier<CaptainAuthState> {
     try {
       final res =
           await apiClient.post(CaptainEndpoints.sendOtp, data: {'phone': phone});
+      final provider = res['provider'] as String?;
+      final resendAfter = (res['resendAfterSeconds'] as num?)?.toInt() ?? 30;
       final hint = res['sandboxOtp'] as String?;
       state = state.copyWith(
         isLoading: false,
         pendingChallengeId: res['challengeId'] as String,
         pendingPhone: res['phone'] as String,
+        otpProvider: provider,
+        clearOtpProvider: provider == null,
+        resendAfterSeconds: resendAfter > 0 ? resendAfter : 30,
         sandboxOtpHint: hint,
         clearSandboxOtpHint: hint == null,
       );
