@@ -121,22 +121,6 @@ class VerificationStatusScreen extends ConsumerWidget {
                 ),
               ),
           const SizedBox(height: 18),
-          if (status != VerificationStatus.approved) ...[
-            CaptainPrimaryButton(
-              label: 'Sandbox: Approve KYC for Testing',
-              color: CaptainColors.gold,
-              isLoading: auth.isLoading,
-              onPressed: () async {
-                final ok = await ref
-                    .read(captainAuthProvider.notifier)
-                    .sandboxApproveVerification();
-                if (ok && context.mounted) {
-                  context.go('/home');
-                }
-              },
-            ),
-            const SizedBox(height: 10),
-          ],
           OutlinedButton(
             onPressed: () => context.push('/register'),
             child: const Text('Update Documents / Vehicle'),

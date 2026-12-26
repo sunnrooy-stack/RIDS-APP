@@ -14,7 +14,6 @@ class CaptainEndpoints {
   static const String register = '/driver/register';
   static const String profile = '/driver/profile';
   static const String documents = '/driver/documents';
-  static const String sandboxVerify = '/driver/verification/sandbox-status';
 
   // Availability & GPS
   static const String availability = '/driver/availability';

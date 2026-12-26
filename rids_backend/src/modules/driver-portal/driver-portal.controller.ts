@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -17,7 +16,6 @@ import {
   DriverJwtOrKeyGuard,
 } from '../../common/auth.guard';
 import { TripStatus } from '../../common/enums';
-import { loadConfig } from '../../config/env';
 import {
   AutoAcceptPrefsDto,
   DriverAvailabilityDto,
@@ -73,35 +71,6 @@ export class DriverPortalController {
     return this.portalService.upsertDocuments(
       req.driver.driverId,
       body.documents ?? [],
-    );
-  }
-
-  @Post('verification/sandbox-status')
-  @UseGuards(DriverJwtOrKeyGuard)
-  @HttpCode(HttpStatus.OK)
-  sandboxVerify(
-    @Req() req: { driver?: AuthenticatedDriver },
-    @Body()
-    body: {
-      driverId?: string;
-      status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
-      notes?: string;
-    },
-  ) {
-    const config = loadConfig();
-    if (config.nodeEnv === 'production' && req.driver) {
-      throw new ForbiddenException(
-        'Self-verification is not permitted in production',
-      );
-    }
-    const targetId = body.driverId ?? req.driver?.driverId;
-    if (!targetId) {
-      throw new ForbiddenException('Missing target driverId');
-    }
-    return this.portalService.setVerificationStatus(
-      targetId,
-      body.status,
-      body.notes,
     );
   }
 

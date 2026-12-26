@@ -269,24 +269,6 @@ class CaptainAuthNotifier extends StateNotifier<CaptainAuthState> {
     } catch (_) {}
   }
 
-  Future<bool> sandboxApproveVerification() async {
-    state = state.copyWith(isLoading: true, error: null);
-    try {
-      final res = await apiClient.post(
-        CaptainEndpoints.sandboxVerify,
-        data: {'status': 'APPROVED'},
-      );
-      state = state.copyWith(
-        isLoading: false,
-        profile: DriverProfile.fromJson(res),
-      );
-      return true;
-    } on CaptainException catch (e) {
-      state = state.copyWith(isLoading: false, error: e.message);
-      return false;
-    }
-  }
-
   Future<bool> toggleOnline(
     bool goOnline, {
     double? lat,

@@ -2,6 +2,7 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { DriverPortalService } from '../src/modules/driver-portal/driver-portal.service';
 
 describe('RIDS Captain Driver App Backend E2E & Concurrency Tests', () => {
   let app: INestApplication;
@@ -130,13 +131,18 @@ describe('RIDS Captain Driver App Backend E2E & Concurrency Tests', () => {
       .send({ goOnline: true, lat: 12.9784, lng: 77.6408 })
       .expect(403);
 
-    // Approve Driver 1
-    const approved = await request(baseUrl)
+    // Self-verification sandbox endpoint has been completely removed
+    await request(baseUrl)
       .post('/api/v1/driver/verification/sandbox-status')
       .set('Authorization', `Bearer ${driver1Token}`)
       .send({ status: 'APPROVED' })
-      .expect(200);
-    expect(approved.body.verificationStatus).toBe('APPROVED');
+      .expect(404);
+
+    // Approve Driver 1 via internal/admin verification service
+    const approved = app
+      .get(DriverPortalService)
+      .setVerificationStatus(driver1Id, 'APPROVED');
+    expect(approved.verificationStatus).toBe('APPROVED');
 
     // Now Driver 1 CAN go online and share location
     const onlineRes = await request(baseUrl)
@@ -182,11 +188,7 @@ describe('RIDS Captain Driver App Backend E2E & Concurrency Tests', () => {
       })
       .expect(201);
 
-    await request(baseUrl)
-      .post('/api/v1/driver/verification/sandbox-status')
-      .set('Authorization', `Bearer ${driver2Token}`)
-      .send({ status: 'APPROVED' })
-      .expect(200);
+    app.get(DriverPortalService).setVerificationStatus(driver2Id, 'APPROVED');
 
     await request(baseUrl)
       .post('/api/v1/driver/availability')
