@@ -8,8 +8,8 @@ RUN npm ci
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-ARG NEXT_PUBLIC_API_BASE_URL=http://localhost:3000/api/v1
-ARG NEXT_PUBLIC_WS_URL=http://localhost:3000
+ARG NEXT_PUBLIC_API_BASE_URL=https://rids-app22.onrender.com/api/v1
+ARG NEXT_PUBLIC_WS_URL=https://rids-app22.onrender.com/ws
 ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
 ENV NEXT_PUBLIC_WS_URL=$NEXT_PUBLIC_WS_URL
 RUN npm run build
