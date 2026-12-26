@@ -10,7 +10,6 @@ import { JwtService } from '@nestjs/jwt';
 import * as crypto from 'node:crypto';
 import { v4 as uuidv4 } from 'uuid';
 import { DatabaseService } from '../../database/database.service';
-import { dispatchFast2SmsOtp } from '../../common/fast2sms.util';
 import {
   OPENWA_REMOTE_SENTINEL,
   sendOpenWaOtp,
@@ -173,20 +172,6 @@ export class AuthService {
     config: ReturnType<typeof loadConfig>,
   ): Promise<void> {
     const provider = config.customerOtpProvider;
-
-    if (provider === 'fast2sms') {
-      return dispatchFast2SmsOtp({
-        apiKey: config.fast2smsApiKey,
-        route: config.fast2smsRoute,
-        senderId: config.fast2smsSenderId,
-        templateId: config.fast2smsTemplateId,
-        phone,
-        otp,
-        ttlSeconds: config.otpTtlSeconds,
-        appLabel: 'CUSTOMER',
-        logger: this.logger,
-      });
-    }
 
     if (provider === 'msg91') {
       if (!config.msg91AuthKey || !config.msg91TemplateId) {

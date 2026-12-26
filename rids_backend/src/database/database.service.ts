@@ -743,7 +743,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
           (id, vendor_name, service_purpose, data_categories_json, processing_region, dpa_status, security_review_status, last_reviewed_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `);
-      insProc.run('proc_fast2sms', 'Fast2SMS (Customer OTP)', 'SMS OTP Verification Delivery', '["Phone Number","OTP Message"]', 'India (IN)', 'PENDING_LEGAL_SIGN_OFF', 'KEY_VERIFIED', now);
+      insProc.run('proc_openwa', 'OpenWA-OTP (WhatsApp OTP Gateway)', 'WhatsApp OTP Verification Delivery', '["Phone Number","OTP Message"]', 'Self-Hosted / India (IN)', 'PENDING_LEGAL_SIGN_OFF', 'CONFIGURED', now);
       insProc.run('proc_razorpay', 'Razorpay / Cashfree Sandbox', 'UPI & Card Payment Processing', '["Payment Ref","Order Amount","User ID"]', 'India (IN)', 'STANDARD_TOS_ACTIVE', 'WEBHOOK_HMAC_VERIFIED', now);
       insProc.run('proc_gmaps', 'Google Maps Platform', 'Routing, Geocoding & Live Map Display', '["Trip Coordinates","Address Queries"]', 'Global / Multi-Region', 'DPA_REQUIRED', 'KEY_RESTRICTION_PENDING', now);
       insProc.run('proc_fcm', 'Firebase Cloud Messaging', 'Ride Status & Safety Push Alerts', '["FCM Device Token","Notification Payload"]', 'Global / India Relay', 'DPA_REQUIRED', 'CONFIGURED', now);

@@ -10,7 +10,6 @@ import { JwtService } from '@nestjs/jwt';
 import * as crypto from 'node:crypto';
 import { v4 as uuidv4 } from 'uuid';
 import { DatabaseService } from '../../database/database.service';
-import { dispatchFast2SmsOtp } from '../../common/fast2sms.util';
 import {
   OPENWA_REMOTE_SENTINEL,
   sendOpenWaOtp,
@@ -110,25 +109,6 @@ export class DriverAuthService {
             .prepare('UPDATE otp_challenges SET expires_at = ? WHERE id = ?')
             .run(expiresAt, challengeId);
         }
-      } catch (err) {
-        this.dbService.db
-          .prepare('DELETE FROM otp_challenges WHERE id = ?')
-          .run(challengeId);
-        throw err;
-      }
-    } else if (provider === 'fast2sms') {
-      try {
-        await dispatchFast2SmsOtp({
-          apiKey: config.driverFast2smsApiKey,
-          route: config.driverFast2smsRoute,
-          senderId: config.driverFast2smsSenderId,
-          templateId: config.driverFast2smsTemplateId,
-          phone,
-          otp,
-          ttlSeconds: config.otpTtlSeconds,
-          appLabel: 'CAPTAIN',
-          logger: this.logger,
-        });
       } catch (err) {
         this.dbService.db
           .prepare('DELETE FROM otp_challenges WHERE id = ?')

@@ -4,10 +4,9 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { NoSqlSanitizationPipe } from '../src/captain-platform/security/api-hardening';
 
-describe('Fast2SMS Customer OTP Integration & Multi-User Data Isolation', () => {
+describe('Multi-User Customer Data Isolation', () => {
   let app: INestApplication;
   let baseUrl: string;
-  const originalFetch = global.fetch;
 
   beforeAll(async () => {
     process.env.NODE_ENV = 'test';
@@ -16,10 +15,6 @@ describe('Fast2SMS Customer OTP Integration & Multi-User Data Isolation', () => 
     process.env.OTP_PROVIDER = 'sandbox';
     process.env.OTP_EXPOSE_IN_SANDBOX = 'true';
     process.env.OTP_RESEND_COOLDOWN_SECONDS = '0';
-    process.env.FAST2SMS_API_KEY = 'test-fast2sms-customer-key-01';
-    process.env.FAST2SMS_ROUTE = 'q';
-    process.env.DRIVER_FAST2SMS_API_KEY = 'test-fast2sms-captain-key-02';
-    process.env.DRIVER_FAST2SMS_ROUTE = 'q';
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
@@ -41,99 +36,11 @@ describe('Fast2SMS Customer OTP Integration & Multi-User Data Isolation', () => 
     baseUrl = `http://127.0.0.1:${port}`;
   });
 
-  afterEach(() => {
-    global.fetch = originalFetch;
-    process.env.OTP_PROVIDER = 'sandbox';
-    process.env.FAST2SMS_ROUTE = 'q';
-  });
-
   afterAll(async () => {
-    global.fetch = originalFetch;
     await app.close();
   });
 
-  it('1. Customer & Captain OTP use separate Fast2SMS keys cleanly without exposing sandboxOtp', async () => {
-    const fetchCalls: Array<{
-      url: string;
-      headers: Record<string, string>;
-      body: Record<string, unknown>;
-    }> = [];
-
-    global.fetch = jest.fn(async (input: any, init?: any) => {
-      const url = String(input);
-      const body = init?.body ? JSON.parse(String(init.body)) : {};
-      fetchCalls.push({
-        url,
-        headers: (init?.headers ?? {}) as Record<string, string>,
-        body,
-      });
-      return new Response(
-        JSON.stringify({ return: true, request_id: 'req_123' }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      );
-    }) as any;
-
-    process.env.OTP_PROVIDER = 'fast2sms';
-
-    const custOtpRes = await request(baseUrl)
-      .post('/api/v1/auth/send-otp')
-      .send({ phone: '+918252825946' })
-      .expect(200);
-
-    expect(custOtpRes.body.provider).toBe('fast2sms');
-    expect(custOtpRes.body.sandboxOtp).toBeUndefined();
-    expect(fetchCalls[0].url).toBe('https://www.fast2sms.com/dev/bulkV2');
-    expect(fetchCalls[0].headers.authorization).toBe('test-fast2sms-customer-key-01');
-    expect(fetchCalls[0].body.numbers).toBe('8252825946');
-    expect(String(fetchCalls[0].body.message)).toContain('RIDS verification OTP');
-
-    const drvOtpRes = await request(baseUrl)
-      .post('/api/v1/driver/auth/send-otp')
-      .send({ phone: '+919900112233' })
-      .expect(200);
-
-    expect(drvOtpRes.body.provider).toBe('fast2sms');
-    expect(drvOtpRes.body.sandboxOtp).toBeUndefined();
-    expect(fetchCalls).toHaveLength(2);
-    expect(fetchCalls[1].headers.authorization).toBe('test-fast2sms-captain-key-02');
-    expect(fetchCalls[1].body.numbers).toBe('9900112233');
-    expect(String(fetchCalls[1].body.message)).toContain('RIDS CAPTAIN verification OTP');
-  });
-
-  it('2. Auto-falls back from Fast2SMS otp route (996) to Quick SMS (q)', async () => {
-    const routesTried: string[] = [];
-
-    global.fetch = jest.fn(async (_input: any, init?: any) => {
-      const body = JSON.parse(String(init.body));
-      routesTried.push(body.route);
-      if (body.route === 'otp') {
-        return new Response(
-          JSON.stringify({
-            return: false,
-            status_code: 996,
-            message: 'Website verification required for OTP route',
-          }),
-          { status: 400, headers: { 'Content-Type': 'application/json' } },
-        );
-      }
-      return new Response(JSON.stringify({ return: true }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }) as any;
-
-    process.env.OTP_PROVIDER = 'fast2sms';
-    process.env.FAST2SMS_ROUTE = 'otp';
-
-    await request(baseUrl)
-      .post('/api/v1/auth/send-otp')
-      .send({ phone: '+919876500001' })
-      .expect(200);
-
-    expect(routesTried).toEqual(['otp', 'q']);
-  });
-
-  it('3. Existing customer preserves all old data; new number registers cleanly with isolated data', async () => {
+  it('Existing customer preserves all old data; new number registers cleanly with isolated data', async () => {
     // User A registers & saves a Home address
     const otpA1 = await request(baseUrl)
       .post('/api/v1/auth/send-otp')
